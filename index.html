@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice With VAT</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #333; }
+
+        .app-header {
+            background: linear-gradient(135deg, #006b3f, #ce1126);
+            color: white; text-align: center; padding: 18px; font-size: 1.4em; font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        .app-header small { display: block; font-size: 0.55em; font-weight: 400; margin-top: 4px; opacity: 0.9; }
+
+        .container { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+
+        .card {
+            background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            padding: 24px; margin-bottom: 20px;
+        }
+        .card h2 {
+            font-size: 1.05em; color: #006b3f; margin-bottom: 16px;
+            border-bottom: 2px solid #e8e8e8; padding-bottom: 8px;
+        }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group.full { grid-column: 1 / -1; }
+        .form-group label { font-size: 0.82em; font-weight: 600; margin-bottom: 4px; color: #555; }
+        .form-group input, .form-group textarea {
+            padding: 9px 12px; border: 1.5px solid #ddd; border-radius: 6px; font-size: 0.92em;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group textarea:focus { border-color: #006b3f; outline: none; }
+        .form-group textarea { resize: vertical; min-height: 60px; }
+
+        .logo-upload {
+            display: flex; align-items: center; gap: 16px; margin-bottom: 10px;
+        }
+        .logo-preview {
+            width: 100px; height: 100px; border: 2px dashed #ccc; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+            background: #fafafa; cursor: pointer; position: relative;
+        }
+        .logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .logo-preview span { font-size: 0.75em; color: #999; text-align: center; padding: 8px; }
+        .logo-preview input[type="file"] {
+            position: absolute; inset: 0; opacity: 0; cursor: pointer;
+        }
+        .logo-actions { display: flex; flex-direction: column; gap: 6px; }
+        .logo-actions button {
+            background: none; border: 1px solid #ccc; border-radius: 5px; padding: 6px 14px;
+            font-size: 0.8em; cursor: pointer; color: #555;
+        }
+        .logo-actions button:hover { border-color: #006b3f; color: #006b3f; }
+
+        /* Items table */
+        .items-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        .items-table th {
+            background: #006b3f; color: white; padding: 10px 8px; font-size: 0.82em;
+            text-align: left; font-weight: 600;
+        }
+        .items-table th:last-child { text-align: center; width: 50px; }
+        .items-table td { padding: 6px 4px; border-bottom: 1px solid #eee; }
+        .items-table td input {
+            width: 100%; padding: 8px; border: 1.5px solid #ddd; border-radius: 5px; font-size: 0.9em;
+        }
+        .items-table td input:focus { border-color: #006b3f; outline: none; }
+        .items-table td input[type="number"] { text-align: right; }
+        .items-table .amount-cell { text-align: right; font-weight: 600; padding-right: 10px; min-width: 100px; }
+        .items-table .remove-btn {
+            background: #e74c3c; color: white; border: none; border-radius: 50%;
+            width: 28px; height: 28px; cursor: pointer; font-size: 1em; line-height: 1;
+        }
+        .items-table .remove-btn:hover { background: #c0392b; }
+
+        .add-item-btn {
+            margin-top: 12px; padding: 10px 20px; background: #006b3f; color: white;
+            border: none; border-radius: 6px; cursor: pointer; font-size: 0.9em; font-weight: 600;
+        }
+        .add-item-btn:hover { background: #005530; }
+
+        /* Totals */
+        .totals-section {
+            margin-top: 16px; display: flex; justify-content: flex-end;
+        }
+        .totals-table { min-width: 320px; }
+        .totals-table tr td {
+            padding: 7px 12px; font-size: 0.92em;
+        }
+        .totals-table tr td:first-child { text-align: right; color: #666; }
+        .totals-table tr td:last-child { text-align: right; font-weight: 600; min-width: 120px; }
+        .totals-table tr.grand-total td {
+            font-size: 1.15em; font-weight: 700; color: #006b3f;
+            border-top: 2px solid #006b3f; padding-top: 10px;
+        }
+        .totals-table tr.tax-row td { color: #888; font-size: 0.88em; }
+
+        /* Invoice meta */
+        .invoice-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 10px; }
+
+        /* Customer section */
+        .customer-section .form-grid { grid-template-columns: 1fr 1fr; }
+
+        /* Buttons */
+        .action-buttons { display: flex; gap: 12px; justify-content: center; margin-top: 8px; }
+        .action-buttons button {
+            padding: 12px 32px; border: none; border-radius: 8px; font-size: 1em;
+            font-weight: 600; cursor: pointer; transition: transform 0.1s, box-shadow 0.2s;
+        }
+        .action-buttons button:active { transform: scale(0.97); }
+        .btn-preview { background: #2c3e50; color: white; }
+        .btn-preview:hover { background: #34495e; }
+        .btn-print { background: #006b3f; color: white; }
+        .btn-print:hover { background: #005530; }
+        .btn-reset { background: #e74c3c; color: white; }
+        .btn-reset:hover { background: #c0392b; }
+
+        /* Preview modal */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+            z-index: 1000; justify-content: center; align-items: flex-start;
+            padding: 30px; overflow-y: auto;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: white; width: 210mm; min-height: 297mm; padding: 20mm;
+            box-shadow: 0 4px 30px rgba(0,0,0,0.3); position: relative; font-size: 11pt;
+        }
+        .modal-close {
+            position: fixed; top: 16px; right: 24px; background: white; border: none;
+            font-size: 1.8em; cursor: pointer; border-radius: 50%; width: 40px; height: 40px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2); z-index: 1001; color: #333;
+        }
+        .modal-close:hover { background: #eee; }
+        .modal-print-btn {
+            position: fixed; top: 16px; right: 76px; background: #006b3f; color: white;
+            border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer;
+            font-size: 0.95em; font-weight: 600; z-index: 1001;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        /* Invoice preview styles */
+        .inv-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+        .inv-logo img { max-height: 80px; max-width: 180px; }
+        .inv-company { text-align: right; }
+        .inv-company h1 { font-size: 1.3em; color: #006b3f; margin-bottom: 4px; }
+        .inv-company p { font-size: 0.85em; color: #555; line-height: 1.5; }
+        .inv-title { text-align: center; font-size: 1.6em; font-weight: 700; color: #006b3f; margin: 16px 0; letter-spacing: 2px; }
+        .inv-meta-row { display: flex; justify-content: space-between; margin-bottom: 18px; }
+        .inv-meta-block p { font-size: 0.88em; line-height: 1.6; }
+        .inv-meta-block strong { color: #333; }
+        .inv-items-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+        .inv-items-table th {
+            background: #006b3f; color: white; padding: 8px 10px; text-align: left; font-size: 0.85em;
+        }
+        .inv-items-table td { padding: 8px 10px; border-bottom: 1px solid #eee; font-size: 0.9em; }
+        .inv-items-table td:nth-child(3), .inv-items-table td:nth-child(4),
+        .inv-items-table th:nth-child(3), .inv-items-table th:nth-child(4) { text-align: right; }
+        .inv-totals { display: flex; justify-content: flex-end; margin-top: 10px; }
+        .inv-totals table td { padding: 5px 12px; font-size: 0.9em; }
+        .inv-totals table td:last-child { text-align: right; font-weight: 600; }
+        .inv-totals .grand td { font-size: 1.1em; font-weight: 700; color: #006b3f; border-top: 2px solid #006b3f; }
+        .inv-totals .tax-line td { color: #777; font-size: 0.85em; }
+        .inv-footer { margin-top: 30px; border-top: 1px solid #ddd; padding-top: 12px; text-align: center; font-size: 0.78em; color: #888; }
+        .inv-footer .tin { font-weight: 600; color: #333; font-size: 0.9em; margin-bottom: 4px; }
+        .inv-notes { margin-top: 20px; font-size: 0.85em; color: #555; }
+        .inv-notes strong { color: #333; }
+
+        @media print {
+            body { background: white; }
+            .modal-overlay { padding: 0; }
+            .modal-content { box-shadow: none; width: 100%; padding: 15mm; }
+            .modal-close, .modal-print-btn { display: none; }
+        }
+
+        @media (max-width: 600px) {
+            .form-grid, .form-grid.three { grid-template-columns: 1fr; }
+            .invoice-meta { grid-template-columns: 1fr; }
+            .modal-content { width: 100%; padding: 10mm; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-header">
+    INVOICE WITH VAT
+    <small>Compliant with Ghana Revenue Authority VAT Requirements</small>
+</div>
+
+<div class="container">
+
+    <!-- Business Details -->
+    <div class="card">
+        <h2>Your Business Details</h2>
+        <div class="logo-upload">
+            <div class="logo-preview" id="logoPreview">
+                <span>Click to upload logo</span>
+                <input type="file" accept="image/*" id="logoInput">
+            </div>
+            <div class="logo-actions">
+                <button onclick="document.getElementById('logoInput').click()">Choose Logo</button>
+                <button onclick="removeLogo()">Remove</button>
+            </div>
+        </div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Business Name *</label>
+                <input type="text" id="bizName" placeholder="e.g. Accra Trading Ltd">
+            </div>
+            <div class="form-group">
+                <label>TIN (Tax Identification Number) *</label>
+                <input type="text" id="bizTIN" placeholder="e.g. C0012345678">
+            </div>
+            <div class="form-group full">
+                <label>Address</label>
+                <input type="text" id="bizAddress" placeholder="e.g. 15 Independence Ave, Accra">
+            </div>
+            <div class="form-group">
+                <label>Phone</label>
+                <input type="text" id="bizPhone" placeholder="e.g. +233 24 123 4567">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="bizEmail" placeholder="e.g. info@accratrading.com">
+            </div>
+        </div>
+    </div>
+
+    <!-- Invoice Details -->
+    <div class="card">
+        <h2>Invoice Details</h2>
+        <div class="invoice-meta">
+            <div class="form-group">
+                <label>Invoice Number *</label>
+                <input type="text" id="invNumber" placeholder="e.g. INV-001">
+            </div>
+            <div class="form-group">
+                <label>Invoice Date *</label>
+                <input type="date" id="invDate">
+            </div>
+            <div class="form-group">
+                <label>Due Date</label>
+                <input type="date" id="invDueDate">
+            </div>
+            <div class="form-group">
+                <label>Currency</label>
+                <input type="text" id="invCurrency" value="GHS" placeholder="GHS">
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Details -->
+    <div class="card customer-section">
+        <h2>Bill To (Customer)</h2>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Customer Name *</label>
+                <input type="text" id="custName" placeholder="Customer or company name">
+            </div>
+            <div class="form-group">
+                <label>Customer TIN</label>
+                <input type="text" id="custTIN" placeholder="Customer TIN (if applicable)">
+            </div>
+            <div class="form-group full">
+                <label>Customer Address</label>
+                <input type="text" id="custAddress" placeholder="Customer address">
+            </div>
+            <div class="form-group">
+                <label>Customer Phone</label>
+                <input type="text" id="custPhone" placeholder="Customer phone">
+            </div>
+            <div class="form-group">
+                <label>Customer Email</label>
+                <input type="email" id="custEmail" placeholder="Customer email">
+            </div>
+        </div>
+    </div>
+
+    <!-- Line Items -->
+    <div class="card">
+        <h2>Invoice Items</h2>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th style="width:40px">#</th>
+                    <th>Description</th>
+                    <th style="width:80px">Qty</th>
+                    <th style="width:120px">Unit Price</th>
+                    <th style="width:110px">Amount</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="itemsBody"></tbody>
+        </table>
+        <button class="add-item-btn" onclick="addItem()">+ Add Item</button>
+
+        <!-- Totals -->
+        <div class="totals-section">
+            <table class="totals-table">
+                <tr>
+                    <td>(i) Tax Exclusive Value:</td>
+                    <td id="subtotalDisplay">0.00</td>
+                </tr>
+                <tr class="tax-row">
+                    <td>(ii) NHIL (2.5%):</td>
+                    <td id="nhilDisplay">0.00</td>
+                </tr>
+                <tr class="tax-row">
+                    <td>(iii) GETFund Levy (2.5%):</td>
+                    <td id="getfundDisplay">0.00</td>
+                </tr>
+                <tr class="tax-row">
+                    <td>(iv) VAT (15%):</td>
+                    <td id="vatDisplay">0.00</td>
+                </tr>
+                <tr>
+                    <td>(v) Total Tax (ii+iii+iv):</td>
+                    <td id="totalTaxDisplay">0.00</td>
+                </tr>
+                <tr class="grand-total">
+                    <td>Total Tax Inclusive Value:</td>
+                    <td id="grandTotalDisplay">0.00</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="card">
+        <h2>Notes / Payment Instructions</h2>
+        <div class="form-group">
+            <textarea id="invNotes" rows="3" placeholder="e.g. Payment is due within 30 days. Bank: GCB Bank, Account: 1234567890, Branch: Accra Main"></textarea>
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="card">
+        <div class="action-buttons">
+            <button class="btn-preview" onclick="previewInvoice()">Preview Invoice</button>
+            <button class="btn-print" onclick="previewAndPrint()">Print / Save PDF</button>
+            <button class="btn-reset" onclick="resetForm()">Reset</button>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+    <button class="modal-close" onclick="closePreview()">&times;</button>
+    <button class="modal-print-btn" onclick="window.print()">Print / Save PDF</button>
+    <div class="modal-content" id="invoicePreview"></div>
+</div>
+
+<script>
+    let logoDataURL = null;
+    let itemCounter = 0;
+
+    // Set today's date
+    document.getElementById('invDate').valueAsDate = new Date();
+
+    // Logo handling
+    document.getElementById('logoInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            logoDataURL = ev.target.result;
+            document.getElementById('logoPreview').innerHTML =
+                `<img src="${logoDataURL}" alt="Logo"><input type="file" accept="image/*" id="logoInput">`;
+            document.getElementById('logoInput').addEventListener('change', arguments.callee);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    function removeLogo() {
+        logoDataURL = null;
+        document.getElementById('logoPreview').innerHTML =
+            `<span>Click to upload logo</span><input type="file" accept="image/*" id="logoInput">`;
+        document.getElementById('logoInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                logoDataURL = ev.target.result;
+                document.getElementById('logoPreview').innerHTML =
+                    `<img src="${logoDataURL}" alt="Logo"><input type="file" accept="image/*" id="logoInput">`;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    // Items management
+    function addItem() {
+        itemCounter++;
+        const tr = document.createElement('tr');
+        tr.id = `item-${itemCounter}`;
+        tr.innerHTML = `
+            <td style="text-align:center; color:#888; font-size:0.9em;">${itemCounter}</td>
+            <td><input type="text" placeholder="Item description" oninput="recalc()"></td>
+            <td><input type="number" min="0" step="1" value="1" oninput="recalc()"></td>
+            <td><input type="number" min="0" step="0.01" value="0.00" oninput="recalc()"></td>
+            <td class="amount-cell">0.00</td>
+            <td style="text-align:center"><button class="remove-btn" onclick="removeItem(this)">&times;</button></td>
+        `;
+        document.getElementById('itemsBody').appendChild(tr);
+        recalc();
+    }
+
+    function removeItem(btn) {
+        btn.closest('tr').remove();
+        renumberItems();
+        recalc();
+    }
+
+    function renumberItems() {
+        const rows = document.getElementById('itemsBody').querySelectorAll('tr');
+        rows.forEach((row, i) => {
+            row.querySelector('td').textContent = i + 1;
+        });
+        itemCounter = rows.length;
+    }
+
+    function getItems() {
+        const rows = document.getElementById('itemsBody').querySelectorAll('tr');
+        const items = [];
+        rows.forEach(row => {
+            const inputs = row.querySelectorAll('input');
+            const desc = inputs[0].value;
+            const qty = parseFloat(inputs[1].value) || 0;
+            const price = parseFloat(inputs[2].value) || 0;
+            const amount = qty * price;
+            items.push({ desc, qty, price, amount });
+        });
+        return items;
+    }
+
+    function recalc() {
+        const rows = document.getElementById('itemsBody').querySelectorAll('tr');
+        let subtotal = 0;
+
+        rows.forEach(row => {
+            const inputs = row.querySelectorAll('input');
+            const qty = parseFloat(inputs[1].value) || 0;
+            const price = parseFloat(inputs[2].value) || 0;
+            const amount = qty * price;
+            subtotal += amount;
+            row.querySelector('.amount-cell').textContent = formatNum(amount);
+        });
+
+        // Ghana GRA tax rates (all applied on subtotal)
+        const nhil = subtotal * 0.025;
+        const getfund = subtotal * 0.025;
+        const vat = subtotal * 0.15;
+        const totalTax = nhil + getfund + vat;
+        const grandTotal = subtotal + totalTax;
+
+        const cur = getCurrency();
+        document.getElementById('subtotalDisplay').textContent = cur + ' ' + formatNum(subtotal);
+        document.getElementById('nhilDisplay').textContent = cur + ' ' + formatNum(nhil);
+        document.getElementById('getfundDisplay').textContent = cur + ' ' + formatNum(getfund);
+        document.getElementById('vatDisplay').textContent = cur + ' ' + formatNum(vat);
+        document.getElementById('totalTaxDisplay').textContent = cur + ' ' + formatNum(totalTax);
+        document.getElementById('grandTotalDisplay').textContent = cur + ' ' + formatNum(grandTotal);
+    }
+
+    function getCurrency() {
+        return document.getElementById('invCurrency').value.trim() || 'GHS';
+    }
+
+    function formatNum(n) {
+        return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '';
+        const d = new Date(dateStr + 'T00:00:00');
+        return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function previewInvoice() {
+        renderPreview();
+        document.getElementById('previewModal').classList.add('active');
+    }
+
+    function previewAndPrint() {
+        renderPreview();
+        document.getElementById('previewModal').classList.add('active');
+        setTimeout(() => window.print(), 400);
+    }
+
+    function closePreview() {
+        document.getElementById('previewModal').classList.remove('active');
+    }
+
+    function renderPreview() {
+        const items = getItems();
+        let subtotal = 0;
+        items.forEach(i => subtotal += i.amount);
+
+        const nhil = subtotal * 0.025;
+        const getfund = subtotal * 0.025;
+        const vat = subtotal * 0.15;
+        const totalTax = nhil + getfund + vat;
+        const grandTotal = subtotal + totalTax;
+        const cur = getCurrency();
+
+        const v = id => document.getElementById(id).value;
+
+        let logoHTML = '';
+        if (logoDataURL) {
+            logoHTML = `<div class="inv-logo"><img src="${logoDataURL}" alt="Logo"></div>`;
+        }
+
+        let itemsHTML = '';
+        items.forEach((item, i) => {
+            if (item.desc || item.amount > 0) {
+                itemsHTML += `<tr>
+                    <td>${i + 1}</td>
+                    <td>${escapeHtml(item.desc)}</td>
+                    <td style="text-align:right">${item.qty}</td>
+                    <td style="text-align:right">${cur} ${formatNum(item.price)}</td>
+                    <td style="text-align:right">${cur} ${formatNum(item.amount)}</td>
+                </tr>`;
+            }
+        });
+
+        const notesText = v('invNotes');
+        const notesHTML = notesText
+            ? `<div class="inv-notes"><strong>Notes / Payment Instructions:</strong><br>${escapeHtml(notesText).replace(/\n/g, '<br>')}</div>`
+            : '';
+
+        const custTIN = v('custTIN');
+
+        document.getElementById('invoicePreview').innerHTML = `
+            <div class="inv-header">
+                ${logoHTML}
+                <div class="inv-company">
+                    <h1>${escapeHtml(v('bizName'))}</h1>
+                    <p>
+                        ${escapeHtml(v('bizAddress'))}<br>
+                        ${v('bizPhone') ? 'Tel: ' + escapeHtml(v('bizPhone')) + '<br>' : ''}
+                        ${v('bizEmail') ? 'Email: ' + escapeHtml(v('bizEmail')) : ''}
+                    </p>
+                </div>
+            </div>
+
+            <div class="inv-title">INVOICE</div>
+
+            <div class="inv-meta-row">
+                <div class="inv-meta-block">
+                    <p><strong>Bill To:</strong></p>
+                    <p>
+                        ${escapeHtml(v('custName'))}<br>
+                        ${v('custAddress') ? escapeHtml(v('custAddress')) + '<br>' : ''}
+                        ${v('custPhone') ? 'Tel: ' + escapeHtml(v('custPhone')) + '<br>' : ''}
+                        ${v('custEmail') ? 'Email: ' + escapeHtml(v('custEmail')) + '<br>' : ''}
+                        ${custTIN ? 'TIN: ' + escapeHtml(custTIN) : ''}
+                    </p>
+                </div>
+                <div class="inv-meta-block" style="text-align:right">
+                    <p>
+                        <strong>Invoice #:</strong> ${escapeHtml(v('invNumber'))}<br>
+                        <strong>Date:</strong> ${formatDate(v('invDate'))}<br>
+                        ${v('invDueDate') ? '<strong>Due Date:</strong> ' + formatDate(v('invDueDate')) + '<br>' : ''}
+                        <strong>Currency:</strong> ${cur}
+                    </p>
+                </div>
+            </div>
+
+            <table class="inv-items-table">
+                <thead>
+                    <tr>
+                        <th style="width:30px">#</th>
+                        <th>Description</th>
+                        <th style="text-align:right; width:60px">Qty</th>
+                        <th style="text-align:right; width:110px">Unit Price</th>
+                        <th style="text-align:right; width:110px">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>${itemsHTML}</tbody>
+            </table>
+
+            <div class="inv-totals">
+                <table>
+                    <tr><td>(i) Tax Exclusive Value:</td><td>${cur} ${formatNum(subtotal)}</td></tr>
+                    <tr class="tax-line"><td>(ii) NHIL (2.5%):</td><td>${cur} ${formatNum(nhil)}</td></tr>
+                    <tr class="tax-line"><td>(iii) GETFund Levy (2.5%):</td><td>${cur} ${formatNum(getfund)}</td></tr>
+                    <tr class="tax-line"><td>(iv) VAT (15%):</td><td>${cur} ${formatNum(vat)}</td></tr>
+                    <tr><td>(v) Total (ii+iii+iv):</td><td>${cur} ${formatNum(totalTax)}</td></tr>
+                    <tr class="grand"><td>Total Tax Inclusive Value:</td><td>${cur} ${formatNum(grandTotal)}</td></tr>
+                </table>
+            </div>
+
+            ${notesHTML}
+
+            <div class="inv-footer">
+                <p class="tin">TIN: ${escapeHtml(v('bizTIN'))}</p>
+                <p>This is a VAT invoice issued in compliance with Ghana Revenue Authority (GRA) requirements.</p>
+                <p>NHIL (2.5%), GETFund Levy (2.5%) and VAT (15%) are each computed on the Tax Exclusive Value.</p>
+            </div>
+        `;
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function resetForm() {
+        if (!confirm('Are you sure you want to reset the entire form?')) return;
+        document.querySelectorAll('input[type="text"], input[type="email"], textarea').forEach(el => el.value = '');
+        document.getElementById('invCurrency').value = 'GHS';
+        document.getElementById('invDate').valueAsDate = new Date();
+        document.getElementById('invDueDate').value = '';
+        document.getElementById('itemsBody').innerHTML = '';
+        itemCounter = 0;
+        removeLogo();
+        recalc();
+    }
+
+    // Start with one empty item row
+    addItem();
+</script>
+
+</body>
+</html>
